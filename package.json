@@ -1,0 +1,6 @@
+{
+  "name": "daylight-card",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": { "check": "node --check daylight-card.js && node --test --test-isolation=none" }
+}
