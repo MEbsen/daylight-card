@@ -32,7 +32,10 @@ function localDay(timestamp, formatter) {
 function solarDay(day, latitude, longitude, dateFormat) {
   let meanNoon = day + (720 - longitude * 4) * MINUTE;
   meanNoon += day - localDay(meanNoon, dateFormat);
-  const noon = meanNoon - solarPosition(meanNoon).equation * MINUTE;
+  let noon = meanNoon;
+  for (let pass = 0; pass < 3; pass++) {
+    noon = meanNoon - solarPosition(noon).equation * MINUTE;
+  }
   const lat = latitude * RAD;
   function horizon(timestamp) {
     const { equation, declination } = solarPosition(timestamp);
@@ -54,7 +57,16 @@ function solarDay(day, latitude, longitude, dateFormat) {
   };
   const rise = event(-1);
   const set = event(1);
-  return { day, rise, set, minutes: (set - rise) / MINUTE };
+  return { day, rise, noon, set, minutes: (set - rise) / MINUTE };
+}
+
+function sunMarker(now, { rise, noon, set }) {
+  const beforeNoon = now <= noon;
+  const progress = beforeNoon
+    ? (now - rise) / (noon - rise) / 2
+    : 0.5 + (now - noon) / (set - noon) / 2;
+  const angle = Math.PI * Math.max(0, Math.min(1, progress));
+  return { x: 50 - 50 * Math.cos(angle), y: 100 - 100 * Math.sin(angle), belowHorizon: now < rise || now > set };
 }
 
 function daylightModel(day, calculate) {
@@ -110,9 +122,9 @@ const styles = `
   .horizon::after { content:""; position:absolute; inset:auto -6% 0; border-top:1px solid #ffe1aa70; }
   .sun { position:absolute; z-index:1; top:var(--sun-y); left:var(--sun-x); width:15px; aspect-ratio:1;
     border-radius:50%; transform:translate(-50%,-50%); background:#ffdf91; box-shadow:0 0 22px 6px #ffc96765;
-    animation:sun-in .7s ease-out both; transition:top 1s ease, left 1s ease; }
-  @keyframes sun-in { from { opacity:0; scale:.45; } }
-  @media (prefers-reduced-motion:reduce) { .sun { animation:none; transition:none; } }
+    transition:top 1s linear, left 1s linear, opacity .4s ease; }
+  .sun.below-horizon { opacity:.45; box-shadow:none; }
+  @media (prefers-reduced-motion:reduce) { .sun { transition:none; } }
   .times { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 14px; font-size:.875rem; }
   .times strong { margin-inline-start:.35em; }
   .polar { display:grid; place-items:center; grid-template-rows:auto; text-align:center; }
@@ -151,14 +163,21 @@ class DaylightCard extends HTMLElement {
 
   connectedCallback() {
     this.render();
-    this.timer = setInterval(() => this.render(), MINUTE);
+    this.timer = setInterval(() => this.render(), 3 * MINUTE);
+    document.addEventListener("visibilitychange", this.refreshWhenVisible);
   }
 
-  disconnectedCallback() { clearInterval(this.timer); }
+  disconnectedCallback() {
+    clearInterval(this.timer);
+    document.removeEventListener("visibilitychange", this.refreshWhenVisible);
+  }
+
+  refreshWhenVisible = () => {
+    if (!document.hidden) this.render();
+  };
 
   render(now = Date.now()) {
     if (!this.config) return;
-    if (this.renderMinute === Math.floor(now / MINUTE) && this.renderedLocation === this.location && this.viewKey) return;
     const { latitude, longitude, time_zone: timeZone } = this.location ?? {};
     const { title, show_sun_path: sun, show_season: season, show_comparisons: comparisons } = this.config;
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || !timeZone) {
@@ -185,18 +204,14 @@ class DaylightCard extends HTMLElement {
         if (Math.abs(date - day) > 370 * DAY) this.days.delete(date);
       }
       this.renderDay(day, title, sun, season, comparisons);
+      this.marker = this.content.querySelector(".sun");
       this.viewKey = key;
     }
-    this.renderMinute = Math.floor(now / MINUTE);
-    this.renderedLocation = this.location;
-    const marker = this.content.querySelector(".sun");
-    if (marker) {
-      const { rise, set } = this.model.today;
-      const progress = (now - rise) / (set - rise);
-      marker.hidden = progress < 0 || progress > 1;
-      const angle = Math.PI * Math.max(0, Math.min(1, progress));
-      marker.style.setProperty("--sun-x", `${50 - 50 * Math.cos(angle)}%`);
-      marker.style.setProperty("--sun-y", `${100 - 100 * Math.sin(angle)}%`);
+    if (this.marker) {
+      const { x, y, belowHorizon } = sunMarker(now, this.model.today);
+      this.marker.classList.toggle("below-horizon", belowHorizon);
+      this.marker.style.setProperty("--sun-x", `${x}%`);
+      this.marker.style.setProperty("--sun-y", `${y}%`);
     }
   }
 
@@ -214,7 +229,7 @@ class DaylightCard extends HTMLElement {
       : change > 0 ? "Mere dagslys end i går" : "Mindre dagslys end i går";
     const sky = today.rise == null
       ? `<div class="sky polar">${today.minutes ? "Midnatssol" : "Polarnat"}</div>`
-      : `<div class="sky"><div class="horizon" aria-hidden="true"><div class="arc"></div><div class="sun" hidden></div></div>
+      : `<div class="sky"><div class="horizon" aria-hidden="true"><div class="arc"></div><div class="sun"></div></div>
         <div class="times"><span>Solopgang <strong>${this.clockFormat.format(today.rise)}</strong></span>
         <span>Solnedgang <strong>${this.clockFormat.format(today.set)}</strong></span></div></div>`;
     this.content.innerHTML = `

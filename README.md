@@ -6,7 +6,7 @@ Et selvstændigt dashboardkort med dagens længde og ændringen siden i går. T�
 
 ![Dagslyskortet med et eksempel fra januar](docs/dagslys.png)
 
-Kortet bruger Home Assistants placering og tidszone. Solopgang og solnedgang er astronomiske beregninger med standardhorisont og atmosfærisk brydning. Solbanen viser, hvor langt vi er fra solopgang til solnedgang. Kortet følger dashboardets bredde og tema og respekterer enhedens indstilling for reduceret bevægelse.
+Kortet bruger Home Assistants placering og tidszone. Solopgang og solnedgang er astronomiske beregninger med standardhorisont og atmosfærisk brydning. Solen bevæger sig langs buen og står på toppen ved lokal solmiddag. Før solopgang og efter solnedgang vises markøren dæmpet ved horisonten. Kortet følger dashboardets bredde og tema og respekterer enhedens indstilling for reduceret bevægelse.
 
 ## Installation
 
@@ -28,6 +28,6 @@ show_season: true
 
 ## Udgivelse
 
-Kør `npm run check` med Node.js 22 eller nyere. GitHub Actions validerer JavaScript og HACS og opretter en release med JavaScript-filen ved push af en commit til `main` med beskeden `Release v0.1.0`. Versionsnummeret skal matche `package.json`.
+Kør `npm run check` med Node.js 22 eller nyere. GitHub Actions validerer JavaScript og HACS og opretter en release med JavaScript-filen ved push af en commit til `main` med beskeden `Release v<version>`. Versionsnummeret skal matche `package.json`.
 
 Visningen er inspireret af [Dagens Længde](https://dagenslaengde.dk/).
